@@ -4,7 +4,16 @@ from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import JSON, CheckConstraint, DateTime, Enum, ForeignKey, Numeric, String
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    Computed,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Numeric,
+    String,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -51,6 +60,19 @@ class Order(Base, TimestampMixin):
 
     subtotal: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     tip: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0)
+    delivery_fee: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2), default=Decimal("0.00"), server_default="0.00"
+    )
+    service_fee: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2), default=Decimal("0.00"), server_default="0.00"
+    )
+    tax: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2), default=Decimal("0.00"), server_default="0.00"
+    )
+    total: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2),
+        Computed("subtotal + tip + delivery_fee + service_fee + tax", persisted=True),
+    )
 
     # Lifecycle timing — see docs/AGENTS_DZO.md section 1's seven-state order lifecycle.
     prep_time_estimate_minutes: Mapped[int | None] = mapped_column()

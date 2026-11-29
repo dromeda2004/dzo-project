@@ -7,11 +7,13 @@ too.
 
 from datetime import datetime
 from decimal import Decimal
+from typing import Annotated
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 
 from app.models import MenuItem, MenuItemModifier, ModifierOption, Restaurant
 from app.schemas.availability import HoursWindow
+from app.schemas.menu import Money
 from app.services.availability import Window, is_accepting_orders, is_open
 
 
@@ -121,3 +123,57 @@ class MenuOut(BaseModel):
     restaurant: RestaurantDetailOut
     categories: list[CategoryOut]
     uncategorized_items: list[MenuItemOut]
+
+
+MenuItemId = Annotated[int, Field(gt=0)]
+
+
+class QuoteItemRequest(BaseModel):
+    menu_item_id: MenuItemId
+    quantity: int = Field(ge=1)
+    modifier_option_ids: list[MenuItemId] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _unique_modifier_options(self) -> "QuoteItemRequest":
+        if len(self.modifier_option_ids) != len(set(self.modifier_option_ids)):
+            raise ValueError("modifier_option_ids must not contain duplicates")
+        return self
+
+
+class QuoteRequest(BaseModel):
+    items: list[QuoteItemRequest] = Field(min_length=1)
+    tip: Money = Decimal("0.00")
+
+
+class QuotedOptionOut(BaseModel):
+    id: int
+    name: str
+    price_delta: Decimal
+
+
+class QuotedModifierOut(BaseModel):
+    id: int
+    name: str
+    options: list[QuotedOptionOut]
+
+
+class QuoteLineOut(BaseModel):
+    menu_item_id: int
+    name: str
+    quantity: int
+    base_unit_price: Decimal
+    modifiers: list[QuotedModifierOut]
+    modifier_total: Decimal
+    unit_price: Decimal
+    line_total: Decimal
+
+
+class QuoteResponse(BaseModel):
+    items: list[QuoteLineOut]
+    subtotal: Decimal
+    tip: Decimal
+    delivery_fee: Decimal
+    service_fee: Decimal
+    tax_rate_percent: Decimal
+    tax: Decimal
+    total: Decimal

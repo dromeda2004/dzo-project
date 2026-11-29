@@ -16,7 +16,7 @@
 | epic4.task2 — Saved delivery addresses | done | commit `f16bfdc` |
 | epic4.task3 — Restaurant availability (hours and pause) | done | commit `20cccf9` |
 | epic4.task4 — Restaurant discovery and public menu | done | commit `8466935` |
-| epic4.task5 — Server-side pricing (quote) | todo | |
+| epic4.task5 — Server-side pricing (quote) | done | `tests/test_food_pricing.py`; migration `4a61e18d2bf0`; 311 tests pass |
 | epic4.task6 — Place an order (checkout) | todo | |
 | epic4.task7 — Order history and tracking | todo | |
 | epic4.task8 — Customer cancellation | todo | depends on open question 6 |
@@ -38,8 +38,9 @@ Gaps found while scoping this epic, plus items carried over from the roadmap. No
    - **Proposed:** checkout calls a `PaymentProcessor` interface. A fake processor (always approves, records a fake intent id) is used in dev and tests until Epic 5 wires in Stripe. The order is created as Placed only after the payment is authorized, and captured once the restaurant acknowledges, so a restaurant cancellation voids the hold instead of refunding.
    - **Needs a decision:** is building on a fake processor acceptable, or should checkout wait for Epic 5?
 2. **What does the customer pay besides food and tip?** `orders` only has `subtotal` and `tip`. Delivery fee, service fee and sales tax depend on the business model (roadmap §8) and marketplace-facilitator tax registration (roadmap §7).
-   - **Proposed:** add `delivery_fee`, `service_fee`, `tax` and `total` columns in task5's migration. For the pilot: a flat delivery fee and no service fee, both set in config; tax at a single configured rate until a tax service is chosen.
-   - **Needs a decision:** the actual fee amounts, and whether the pilot charges tax through DZO.
+   - **Decision (2026-11-26):** for the initial pilot, set the flat delivery fee to **$0.00 USD** (configurable and revisitable) and the service fee to **$0.00 USD**. Charge sales tax at the user-confirmed rate of **8.25%** for the pilot area, Houston, TX 77072.
+   - **Implementation note:** keep the 8.25% pilot rate in config until a tax service is chosen; revisit it if the delivery area expands or applicable rates change.
+   - **Implementation:** add `delivery_fee`, `service_fee`, `tax` and `total` columns in task5's migration; keep the fees and confirmed tax rate in config.
 3. **When is a restaurant open?** Restaurants have no hours yet (deferred from epic3.task2).
    - **Proposed:** weekly opening hours in the restaurant's own timezone, plus a staff-controlled "pause new orders" toggle for busy nights. Orders are refused while closed or paused.
    - **Decision (2026-11-24): as proposed**, with more than one window per day allowed (e.g. lunch and dinner). Built in task3.
@@ -231,9 +232,9 @@ This is merchant-side (DZO Biz) work, but it lives here because Epic 4 is the fi
 {
   "id": "epic4.task5",
   "behavior": "Given a restaurant, items, chosen modifier options, quantities and a tip, the server validates the selection and returns the full price breakdown",
-  "verification": "unit tests for the pricing service (min/max selections, options from another item, archived or 86'd items, rounding); integration test for the endpoint",
-  "state": "todo",
-  "evidence": null
+  "verification": "pricing service tests cover min/max selections, options from another item, archived or 86'd items, rounding and supported amount range; integration tests cover the quote endpoint and authentication",
+  "state": "done",
+  "evidence": "app/services/pricing.py; app/routers/food.py; tests/test_food_pricing.py; Alembic revision 4a61e18d2bf0; 311 tests pass"
 }
 ```
 
@@ -244,6 +245,14 @@ This is merchant-side (DZO Biz) work, but it lives here because Epic 4 is the fi
 - It rejects options that belong to a different item, modifier groups outside their `min_selections`/`max_selections`, archived or 86'd items, and items from another restaurant.
 - Money is `Decimal` end to end and quantized to cents, as in epic3.task3.
 - Migration: the fee, tax and total columns from open question 2.
+
+**Implementation:** `POST /food/restaurants/{restaurant_id}/quote` validates the active restaurant's current menu and returns item/modifier prices, subtotal, tip, configured fees, tax rate, tax and total. Tax is calculated on the food subtotal (including modifier charges), excluding the tip and fees. Defaults are a $0.00 delivery fee, $0.00 service fee and 8.25% tax; all three are configurable. The migration stores the fee and tax amounts and defines `total` as a generated column.
+
+**Acceptance criteria:**
+- [x] Invalid menu items, archived/86'd items, cross-restaurant items, invalid modifier choices and min/max selection violations are rejected.
+- [x] Decimal pricing, cents rounding, configured fees, tax and tip produce the quote breakdown; amounts outside the `Numeric(10, 2)` range are rejected.
+- [x] The authenticated quote endpoint returns the calculated breakdown; order pricing fields are migrated.
+- [x] Ruff, Black, mypy and the full test suite pass (311 tests; `uv run` equivalents because `make` is unavailable in this Windows environment).
 
 ---
 
