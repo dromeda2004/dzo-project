@@ -41,6 +41,10 @@ async def test_order_defaults_to_placed_status(db_session: AsyncSession) -> None
     assert order.id is not None
     assert order.status == OrderStatus.PLACED
     assert order.tip == Decimal("0")
+    assert order.delivery_fee == Decimal("0.00")
+    assert order.service_fee == Decimal("0.00")
+    assert order.tax == Decimal("0.00")
+    assert order.total == Decimal("25.00")
 
 
 async def test_driver_profile_one_to_one_with_user(db_session: AsyncSession) -> None:

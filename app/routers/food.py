@@ -13,17 +13,21 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import get_current_user
+from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.models import Restaurant
 from app.schemas.food import (
     CategoryOut,
     MenuItemOut,
     MenuOut,
+    QuoteRequest,
+    QuoteResponse,
     RestaurantDetailOut,
     RestaurantSummaryOut,
 )
 from app.services.availability import load_windows
 from app.services.menu import load_menu
+from app.services.pricing import quote_menu
 
 router = APIRouter(
     prefix="/food/restaurants", tags=["food"], dependencies=[Depends(get_current_user)]
@@ -68,3 +72,19 @@ async def get_menu(restaurant_id: int, db: AsyncSession = Depends(get_db)) -> Me
         ],
         uncategorized_items=[MenuItemOut.of(i) for i in by_category[None]],
     )
+
+
+@router.post("/{restaurant_id}/quote", response_model=QuoteResponse)
+async def quote(
+    restaurant_id: int,
+    payload: QuoteRequest,
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> QuoteResponse:
+    """Validate a cart against current menu data and return its server-priced total."""
+    restaurant = await db.scalar(
+        select(Restaurant.id).where(Restaurant.id == restaurant_id, Restaurant.is_active.is_(True))
+    )
+    if restaurant is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Restaurant not found")
+    return await quote_menu(db, restaurant_id, payload, settings)

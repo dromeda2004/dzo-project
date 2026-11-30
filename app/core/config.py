@@ -1,5 +1,7 @@
+from decimal import Decimal
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +28,14 @@ class Settings(BaseSettings):
     # logged out mid-service (epic3.task7). Removing the account from the
     # restaurant's staff still cuts access on its next request.
     stay_signed_in_expire_days: int = 30
+
+    # Pilot checkout pricing. Tax is a fractional rate (0.0825 = 8.25%) and
+    # applies to the food subtotal; voluntary tips and fees are excluded.
+    delivery_fee: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=10, decimal_places=2)
+    service_fee: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=10, decimal_places=2)
+    sales_tax_rate: Decimal = Field(
+        default=Decimal("0.0825"), ge=0, le=1, max_digits=5, decimal_places=4
+    )
 
     # Third-party integration credentials — provider not yet confirmed for any
     # of these (see DZO_TECH_ROADMAP.md §5). Unused stubs until roadmap Epic 5
