@@ -13,6 +13,7 @@ from sqlalchemy import (
     ForeignKey,
     Numeric,
     String,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -45,6 +46,13 @@ class Order(Base, TimestampMixin):
             "(cancelled_at IS NOT NULL AND cancellation_reason IS NOT NULL)",
             name="ck_orders_cancellation_complete",
         ),
+        CheckConstraint(
+            "(idempotency_key IS NULL) = (idempotency_request_hash IS NULL)",
+            name="ck_orders_idempotency_pair",
+        ),
+        UniqueConstraint(
+            "customer_id", "idempotency_key", name="uq_orders_customer_idempotency_key"
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -53,6 +61,8 @@ class Order(Base, TimestampMixin):
     driver_id: Mapped[int | None] = mapped_column(ForeignKey("driver_profiles.id"), index=True)
     delivery_address_id: Mapped[int] = mapped_column(ForeignKey("addresses.id"))
     promotion_id: Mapped[int | None] = mapped_column(ForeignKey("promotions.id"))
+    idempotency_key: Mapped[str | None] = mapped_column(String(255))
+    idempotency_request_hash: Mapped[str | None] = mapped_column(String(64))
 
     status: Mapped[OrderStatus] = mapped_column(
         Enum(OrderStatus, name="order_status"), default=OrderStatus.PLACED, index=True
@@ -105,6 +115,7 @@ class OrderItem(Base, TimestampMixin):
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), index=True)
     menu_item_id: Mapped[int] = mapped_column(ForeignKey("menu_items.id"))
     quantity: Mapped[int] = mapped_column(default=1)
+    name_at_order_time: Mapped[str | None] = mapped_column(String(255))
     price_at_order_time: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     # Snapshot of the chosen modifiers (name -> option/price at order time), since
     # menu_item_modifiers/modifier_options can change after the order is placed.

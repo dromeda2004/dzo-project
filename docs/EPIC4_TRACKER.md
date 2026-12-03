@@ -17,7 +17,7 @@
 | epic4.task3 — Restaurant availability (hours and pause) | done | commit `20cccf9` |
 | epic4.task4 — Restaurant discovery and public menu | done | commit `8466935` |
 | epic4.task5 — Server-side pricing (quote) | done | `tests/test_food_pricing.py`; migration `4a61e18d2bf0`; 311 tests pass |
-| epic4.task6 — Place an order (checkout) | todo | |
+| epic4.task6 — Place an order (checkout) | active | branch `epic4-task6-checkout` |
 | epic4.task7 — Order history and tracking | todo | |
 | epic4.task8 — Customer cancellation | todo | depends on open question 6 |
 | epic4.task9 — Payment capture at checkout | blocked | Epic 5: processor account (open question 1) |
@@ -36,8 +36,8 @@ Gaps found while scoping this epic, plus items carried over from the roadmap. No
 
 1. **How does checkout relate to payment?** No raw card data may touch DZO's servers (`AGENTS_DZO.md` §3); roadmap §3 recommends Stripe Connect. A Stripe account needs the entity-structure decision (roadmap §7) first.
    - **Proposed:** checkout calls a `PaymentProcessor` interface. A fake processor (always approves, records a fake intent id) is used in dev and tests until Epic 5 wires in Stripe. The order is created as Placed only after the payment is authorized, and captured once the restaurant acknowledges, so a restaurant cancellation voids the hold instead of refunding.
-   - **Needs a decision:** is building on a fake processor acceptable, or should checkout wait for Epic 5?
-2. **What does the customer pay besides food and tip?** `orders` only has `subtotal` and `tip`. Delivery fee, service fee and sales tax depend on the business model (roadmap §8) and marketplace-facilitator tax registration (roadmap §7).
+   - **Decision (2026-12-01):** use the payment interface and a fake authorizer in development, CI, and tests only. Fail closed outside those environments until Epic 5 supplies a real processor; do not silently approve production payments.
+2. **What does the customer pay besides food and tip?** Delivery fee, service fee and sales tax depend on the business model (roadmap §8) and marketplace-facilitator tax registration (roadmap §7).
    - **Decision (2026-11-26):** for the initial pilot, set the flat delivery fee to **$0.00 USD** (configurable and revisitable) and the service fee to **$0.00 USD**. Charge sales tax at the user-confirmed rate of **8.25%** for the pilot area, Houston, TX 77072.
    - **Implementation note:** keep the 8.25% pilot rate in config until a tax service is chosen; revisit it if the delivery area expands or applicable rates change.
    - **Implementation:** add `delivery_fee`, `service_fee`, `tax` and `total` columns in task5's migration; keep the fees and confirmed tax rate in config.
@@ -263,7 +263,7 @@ This is merchant-side (DZO Biz) work, but it lives here because Epic 4 is the fi
   "id": "epic4.task6",
   "behavior": "A customer places an order: the server re-prices it, authorizes payment through the payment interface, snapshots items and modifiers, and creates it as Placed",
   "verification": "integration tests: happy path lands in the restaurant inbox; closed or paused restaurant, someone else's address, changed prices and a declined payment are all rejected; retrying with the same idempotency key creates one order; manual walk-through through the merchant endpoints",
-  "state": "todo",
+  "state": "active",
   "evidence": null
 }
 ```
@@ -272,10 +272,14 @@ This is merchant-side (DZO Biz) work, but it lives here because Epic 4 is the fi
 
 **Notes:**
 - **Idempotency:** mobile networks retry. The request carries an `Idempotency-Key` header so a retried tap never makes two orders or two charges.
-- **Snapshots:** the item name is snapshotted alongside the price and modifiers. Today the restaurant sees the current menu name (noted on `OrderItemOut`), so a rename after ordering changes history.
+- **Snapshots:** the item name is snapshotted alongside the price and modifiers, so later menu edits do not rewrite order history.
 - Everything happens in one transaction: price, payment authorization, order rows. If authorization fails, nothing is written.
 - The order enters the lifecycle as Placed, so every later step goes through the epic3.task5 guard.
 - This task ticks epic3's last "done when" item: Epic 4 builds against the menu and order endpoints.
+
+**Implementation in progress:** `POST /food/restaurants/{restaurant_id}/orders` requires an `Idempotency-Key` and the total from the customer's last quote. Checkout checks the restaurant's current availability and the customer's active saved address, re-prices menu selections, rejects a changed total, and snapshots item names and modifier details. It authorizes the gross total before writing the Placed order and an `AUTHORIZED` payment record. The payment split fields stay null until Epic 5 determines allocation at capture. The fake processor is limited to development, CI, and test environments; other environments fail closed.
+
+**Validation:** migration `9c2a8f3d71b4` applied to the local PostgreSQL database; all 319 tests pass, including checkout integration coverage for order creation, merchant inbox visibility, idempotency, stale quotes, availability, address ownership, declined authorization, and fail-closed production behavior. Ruff, Black, mypy, and `git diff --check` pass.
 
 ---
 
