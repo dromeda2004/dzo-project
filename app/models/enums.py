@@ -59,6 +59,7 @@ class PromotionDiscountType(enum.StrEnum):
 
 class PaymentStatus(enum.StrEnum):
     PENDING = "pending"
+    AUTHORIZED = "authorized"
     CAPTURED = "captured"
     REFUNDED = "refunded"
     FAILED = "failed"

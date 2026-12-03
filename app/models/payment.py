@@ -31,9 +31,10 @@ class Payment(Base, TimestampMixin):
         Enum(PaymentStatus, name="payment_status"), default=PaymentStatus.PENDING
     )
     total_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
-    platform_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
-    restaurant_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
-    driver_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    # Allocation is intentionally unknown until Epic 5 computes the real processor split.
+    platform_amount: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    restaurant_amount: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    driver_amount: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     tax_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0)
     captured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

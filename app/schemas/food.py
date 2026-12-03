@@ -12,6 +12,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, model_validator
 
 from app.models import MenuItem, MenuItemModifier, ModifierOption, Restaurant
+from app.models.enums import OrderStatus
 from app.schemas.availability import HoursWindow
 from app.schemas.menu import Money
 from app.services.availability import Window, is_accepting_orders, is_open
@@ -125,13 +126,13 @@ class MenuOut(BaseModel):
     uncategorized_items: list[MenuItemOut]
 
 
-MenuItemId = Annotated[int, Field(gt=0)]
+PositiveId = Annotated[int, Field(gt=0)]
 
 
 class QuoteItemRequest(BaseModel):
-    menu_item_id: MenuItemId
+    menu_item_id: PositiveId
     quantity: int = Field(ge=1)
-    modifier_option_ids: list[MenuItemId] = Field(default_factory=list)
+    modifier_option_ids: list[PositiveId] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _unique_modifier_options(self) -> "QuoteItemRequest":
@@ -143,6 +144,11 @@ class QuoteItemRequest(BaseModel):
 class QuoteRequest(BaseModel):
     items: list[QuoteItemRequest] = Field(min_length=1)
     tip: Money = Decimal("0.00")
+
+
+class CheckoutRequest(QuoteRequest):
+    delivery_address_id: PositiveId
+    quoted_total: Money
 
 
 class QuotedOptionOut(BaseModel):
@@ -175,5 +181,34 @@ class QuoteResponse(BaseModel):
     delivery_fee: Decimal
     service_fee: Decimal
     tax_rate_percent: Decimal
+    tax: Decimal
+    total: Decimal
+
+
+class SelectedModifierOptionOut(BaseModel):
+    id: int
+    name: str
+    price_delta: Decimal
+
+
+class CheckoutItemOut(BaseModel):
+    menu_item_id: int
+    name: str
+    quantity: int
+    unit_price: Decimal
+    line_total: Decimal
+    selected_modifiers: dict[str, list[SelectedModifierOptionOut]] | None
+
+
+class CheckoutResponse(BaseModel):
+    id: int
+    status: OrderStatus
+    created_at: datetime
+    delivery_address_id: int
+    items: list[CheckoutItemOut]
+    subtotal: Decimal
+    tip: Decimal
+    delivery_fee: Decimal
+    service_fee: Decimal
     tax: Decimal
     total: Decimal

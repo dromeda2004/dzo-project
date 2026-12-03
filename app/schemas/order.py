@@ -122,8 +122,7 @@ class DriverOut(BaseModel):
 class OrderItemOut(BaseModel):
     id: int
     menu_item_id: int
-    # The menu item's current name. Prices and modifiers are snapshotted at order
-    # time; names aren't yet, so a rename shows up here.
+    # Fall back to the current name for historical orders created before snapshots.
     name: str
     quantity: int
     # Unit price including modifiers, as charged. Not today's menu price.
@@ -136,7 +135,7 @@ class OrderItemOut(BaseModel):
         return cls(
             id=item.id,
             menu_item_id=item.menu_item_id,
-            name=item.menu_item.name,
+            name=item.name_at_order_time or item.menu_item.name,
             quantity=item.quantity,
             price_at_order_time=item.price_at_order_time,
             line_total=item.price_at_order_time * item.quantity,
