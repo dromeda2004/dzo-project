@@ -217,3 +217,76 @@ class OrderDetailOut(BaseModel):
             cancellation_reason=order.cancellation_reason,
             cancellation_note=order.cancellation_note,
         )
+
+
+class CustomerOrderSummaryOut(BaseModel):
+    id: int
+    status: OrderStatus
+    created_at: datetime
+    restaurant_name: str
+    item_count: int
+    total: Decimal
+
+    @classmethod
+    def of(cls, order: Order) -> "CustomerOrderSummaryOut":
+        return cls(
+            id=order.id,
+            status=order.status,
+            created_at=order.created_at,
+            restaurant_name=order.restaurant.name,
+            item_count=sum(item.quantity for item in order.items),
+            total=order.total,
+        )
+
+
+class CustomerOrderListOut(BaseModel):
+    orders: list[CustomerOrderSummaryOut]
+    next_before: int | None
+
+
+class CustomerOrderDetailOut(BaseModel):
+    id: int
+    status: OrderStatus
+    created_at: datetime
+    restaurant_name: str
+    items: list[OrderItemOut]
+    subtotal: Decimal
+    tip: Decimal
+    delivery_fee: Decimal
+    service_fee: Decimal
+    tax: Decimal
+    total: Decimal
+    prep_time_estimate_minutes: int | None
+    acknowledged_at: datetime | None
+    ready_time: datetime | None
+    claimed_at: datetime | None
+    picked_up_at: datetime | None
+    delivered_at: datetime | None
+    driver_first_name: str | None
+    cancelled_at: datetime | None
+    cancellation_reason: CancellationReason | None
+
+    @classmethod
+    def of(cls, order: Order) -> "CustomerOrderDetailOut":
+        return cls(
+            id=order.id,
+            status=order.status,
+            created_at=order.created_at,
+            restaurant_name=order.restaurant.name,
+            items=[OrderItemOut.of(item) for item in sorted(order.items, key=lambda row: row.id)],
+            subtotal=order.subtotal,
+            tip=order.tip,
+            delivery_fee=order.delivery_fee,
+            service_fee=order.service_fee,
+            tax=order.tax,
+            total=order.total,
+            prep_time_estimate_minutes=order.prep_time_estimate_minutes,
+            acknowledged_at=order.acknowledged_at,
+            ready_time=order.ready_time,
+            claimed_at=order.claimed_at,
+            picked_up_at=order.picked_up_at,
+            delivered_at=order.delivered_at,
+            driver_first_name=first_name(order.driver.user) if order.driver else None,
+            cancelled_at=order.cancelled_at,
+            cancellation_reason=order.cancellation_reason,
+        )
