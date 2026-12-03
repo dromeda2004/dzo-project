@@ -24,7 +24,7 @@ class PaymentProcessor(Protocol):
 
 
 class FakePaymentProcessor:
-    """Deterministic, side-effect-free authorizer for local development and tests."""
+    """Deterministic, side-effect-free authorizer for development, CI, and tests."""
 
     async def authorize(self, amount: Decimal, *, idempotency_key: str) -> PaymentAuthorization:
         digest = sha256(idempotency_key.encode()).hexdigest()
@@ -34,7 +34,7 @@ class FakePaymentProcessor:
 def get_payment_processor(
     settings: Settings = Depends(get_settings),
 ) -> PaymentProcessor:
-    if settings.app_env.lower() not in {"local", "dev", "development", "test"}:
+    if settings.app_env.lower() not in {"local", "dev", "development", "test", "ci"}:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Checkout payments are unavailable until a real payment processor is configured",
