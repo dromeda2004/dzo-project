@@ -9,6 +9,7 @@ from app.routers import (
     admin,
     auth,
     availability,
+    customer_orders,
     food,
     health,
     menu,
@@ -37,3 +38,4 @@ app.include_router(merchant_orders.router)
 app.include_router(addresses.router)
 app.include_router(availability.router)
 app.include_router(food.router)
+app.include_router(customer_orders.router)

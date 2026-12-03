@@ -17,8 +17,8 @@
 | epic4.task3 — Restaurant availability (hours and pause) | done | commit `20cccf9` |
 | epic4.task4 — Restaurant discovery and public menu | done | commit `8466935` |
 | epic4.task5 — Server-side pricing (quote) | done | `tests/test_food_pricing.py`; migration `4a61e18d2bf0`; 311 tests pass |
-| epic4.task6 — Place an order (checkout) | active | branch `epic4-task6-checkout` |
-| epic4.task7 — Order history and tracking | todo | |
+| epic4.task6 — Place an order (checkout) | done | merged PR #23; migration `9c2a8f3d71b4`; CI green |
+| epic4.task7 — Order history and tracking | active | branch `epic4-task7-order-history` |
 | epic4.task8 — Customer cancellation | todo | depends on open question 6 |
 | epic4.task9 — Payment capture at checkout | blocked | Epic 5: processor account (open question 1) |
 | epic4.task10 — Notifications and receipts | blocked | push/email provider not chosen |
@@ -263,8 +263,8 @@ This is merchant-side (DZO Biz) work, but it lives here because Epic 4 is the fi
   "id": "epic4.task6",
   "behavior": "A customer places an order: the server re-prices it, authorizes payment through the payment interface, snapshots items and modifiers, and creates it as Placed",
   "verification": "integration tests: happy path lands in the restaurant inbox; closed or paused restaurant, someone else's address, changed prices and a declined payment are all rejected; retrying with the same idempotency key creates one order; manual walk-through through the merchant endpoints",
-  "state": "active",
-  "evidence": null
+  "state": "done",
+  "evidence": "Merged PR #23; PostgreSQL migration applied; 319 tests pass; CI and secret scan green"
 }
 ```
 
@@ -290,7 +290,7 @@ This is merchant-side (DZO Biz) work, but it lives here because Epic 4 is the fi
   "id": "epic4.task7",
   "behavior": "A customer can list their orders and see one order's current status, items, totals, prep estimate, ready time and driver first name",
   "verification": "integration tests: another customer's orders return 404; each lifecycle state shows correctly; manual: watch an order move as the restaurant acknowledges it",
-  "state": "todo",
+  "state": "active",
   "evidence": null
 }
 ```
@@ -300,6 +300,10 @@ This is merchant-side (DZO Biz) work, but it lives here because Epic 4 is the fi
 - Polling for updates, same reasoning as epic3 open question 5. Push comes with task10.
 - The customer sees the real lifecycle state. Turning it into friendly text ("Your order is being prepared") is the app's job, so the API never hides a state (`AGENTS_DZO.md` §3).
 - A cancelled order shows the reason, but not the restaurant's free-text note, which was written for internal use.
+
+**Implementation in progress:** `GET /me/orders` returns the authenticated customer's orders newest-first with id-based pagination. `GET /me/orders/{order_id}` returns a customer-safe detail with the order snapshots, totals, lifecycle timestamps, prep estimate, driver first name, and cancellation reason without the internal cancellation note.
+
+**Validation:** all 325 tests pass, including customer ownership, pagination, every lifecycle status, order snapshots/totals, driver/ready-time tracking, and customer-visible status after merchant acknowledgement. Ruff, Black, mypy, and `git diff --check` pass.
 
 ---
 
