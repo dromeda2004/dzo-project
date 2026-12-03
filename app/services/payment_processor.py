@@ -19,16 +19,25 @@ class PaymentDeclinedError(Exception):
     """The processor declined authorization."""
 
 
+class PaymentVoidError(Exception):
+    """The processor could not void an authorization."""
+
+
 class PaymentProcessor(Protocol):
     async def authorize(self, amount: Decimal, *, idempotency_key: str) -> PaymentAuthorization: ...
 
+    async def void(self, payment_intent_id: str, *, idempotency_key: str) -> None: ...
+
 
 class FakePaymentProcessor:
-    """Deterministic, side-effect-free authorizer for development, CI, and tests."""
+    """Deterministic, side-effect-free payment processor for development, CI, and tests."""
 
     async def authorize(self, amount: Decimal, *, idempotency_key: str) -> PaymentAuthorization:
         digest = sha256(idempotency_key.encode()).hexdigest()
         return PaymentAuthorization(payment_intent_id=f"fake_{digest}")
+
+    async def void(self, payment_intent_id: str, *, idempotency_key: str) -> None:
+        return None
 
 
 def get_payment_processor(
@@ -37,6 +46,6 @@ def get_payment_processor(
     if settings.app_env.lower() not in {"local", "dev", "development", "test", "ci"}:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Checkout payments are unavailable until a real payment processor is configured",
+            detail="Payment actions are unavailable until a real payment processor is configured",
         )
     return FakePaymentProcessor()

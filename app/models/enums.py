@@ -22,14 +22,14 @@ class OrderStatus(enum.StrEnum):
 
 
 class CancellationReason(enum.StrEnum):
-    """Why a restaurant cancelled an order. A fixed list so cancellation rate stays
-    reportable in HQ; `other` needs a note."""
+    """Why an order was cancelled. A fixed list keeps cancellation reports consistent."""
 
     ITEM_UNAVAILABLE = "item_unavailable"
     CANNOT_FULFILL_REQUEST = "cannot_fulfill_request"
     TOO_BUSY = "too_busy"
     CLOSING = "closing"
     OTHER = "other"
+    CUSTOMER_CANCELLED = "customer_cancelled"
 
 
 class RaterRole(enum.StrEnum):
@@ -59,10 +59,11 @@ class PromotionDiscountType(enum.StrEnum):
 
 class PaymentStatus(enum.StrEnum):
     PENDING = "pending"
-    AUTHORIZED = "authorized"
     CAPTURED = "captured"
     REFUNDED = "refunded"
     FAILED = "failed"
+    AUTHORIZED = "authorized"
+    VOIDED = "voided"
 
 
 class PayoutRecipientType(enum.StrEnum):
