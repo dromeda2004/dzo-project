@@ -17,7 +17,7 @@ from sqlalchemy.orm import selectinload
 from app.core.auth import require_restaurant_role
 from app.core.database import get_db
 from app.models import DriverProfile, Order, OrderItem, Restaurant
-from app.models.enums import OrderStatus, RestaurantStaffRole
+from app.models.enums import CancellationReason, OrderStatus, RestaurantStaffRole
 from app.schemas.order import (
     AcknowledgeRequest,
     CancelRequest,
@@ -125,7 +125,7 @@ async def cancel_order(
         db,
         order,
         OrderStatus.CANCELLED,
-        cancellation_reason=payload.reason,
+        cancellation_reason=CancellationReason(payload.reason),
         cancellation_note=payload.note,
     )
     await db.commit()

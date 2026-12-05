@@ -7,7 +7,7 @@ order: a first name and the delivery address. No email, phone, or full name
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any, Self
+from typing import Any, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -30,13 +30,19 @@ class AcknowledgeRequest(BaseModel):
 
 
 class CancelRequest(BaseModel):
-    reason: CancellationReason
+    reason: Literal[
+        "item_unavailable",
+        "cannot_fulfill_request",
+        "too_busy",
+        "closing",
+        "other",
+    ]
     note: str | None = Field(default=None, max_length=500)
 
     @model_validator(mode="after")
     def _note_for_other(self) -> Self:
         self.note = (self.note or "").strip() or None
-        if self.reason == CancellationReason.OTHER and self.note is None:
+        if self.reason == CancellationReason.OTHER.value and self.note is None:
             raise ValueError("A note is required when the reason is 'other'")
         return self
 

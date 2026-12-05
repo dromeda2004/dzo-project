@@ -157,6 +157,22 @@ async def test_cancel_before_a_driver_claims(
     assert await current_status(db_session, order) == S.CANCELLED
 
 
+async def test_restaurant_cannot_use_customer_cancellation_reason(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    restaurant, staff = await staffed_restaurant(db_session, RestaurantStaffRole.STAFF)
+    order = await create_order(db_session, restaurant)
+
+    response = await client.post(
+        url(restaurant, order, "cancel"),
+        json={"reason": "customer_cancelled"},
+        headers=auth(staff),
+    )
+
+    assert response.status_code == 422
+    assert await current_status(db_session, order) == S.PLACED
+
+
 @pytest.mark.parametrize("start", [S.CLAIMED, S.READY_TIME_SET, S.PICKED_UP, S.DELIVERED])
 async def test_cancel_after_a_driver_claims_is_a_409(
     client: AsyncClient, db_session: AsyncSession, start: S

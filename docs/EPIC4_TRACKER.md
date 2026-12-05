@@ -18,8 +18,8 @@
 | epic4.task4 — Restaurant discovery and public menu | done | commit `8466935` |
 | epic4.task5 — Server-side pricing (quote) | done | `tests/test_food_pricing.py`; migration `4a61e18d2bf0`; 311 tests pass |
 | epic4.task6 — Place an order (checkout) | done | merged PR #23; migration `9c2a8f3d71b4`; CI green |
-| epic4.task7 — Order history and tracking | active | branch `epic4-task7-order-history` |
-| epic4.task8 — Customer cancellation | todo | depends on open question 6 |
+| epic4.task7 — Order history and tracking | done | merged PR #24; CI green |
+| epic4.task8 — Customer cancellation | active | branch `epic4-task8-customer-cancellation` |
 | epic4.task9 — Payment capture at checkout | blocked | Epic 5: processor account (open question 1) |
 | epic4.task10 — Notifications and receipts | blocked | push/email provider not chosen |
 | epic4.task11 — Promo codes | todo | depends on open question 7 |
@@ -50,6 +50,7 @@ Gaps found while scoping this epic, plus items carried over from the roadmap. No
    - **Proposed:** optional at registration, editable later; shown only to the claimed driver (Epic 6), never to the restaurant (epic3.task6 shows a first name only).
 6. **Can the customer cancel?** The lifecycle only lets the restaurant cancel (epic3 open question 1).
    - **Proposed:** the customer can cancel only while the order is **Placed** (before the restaurant acknowledges it), with a new reason `customer_cancelled` and a full void of the payment hold. After that, they ask the restaurant or support (epic3.task10, Epic 7).
+   - **Decision (2026-12-02):** accepted as proposed. A cancellation must void an authorized payment before changing the order; if voiding fails, leave the order Placed. The fake processor supports voids in development/CI/tests; real payment actions remain unavailable until Epic 5.
 7. **Promo codes in the MVP?** Roadmap Epic 4 lists promo codes at checkout; roadmap §6 says promotions can follow once the core loop works. The `promotions` table already exists.
    - **Proposed:** leave them out of the MVP and do task11 after task7.
 8. **Where does the cart live?** **Proposed:** on the phone. The server has a stateless quote endpoint (task5) and re-prices everything at checkout (task6), so a stale cart can never charge the wrong amount.
@@ -290,8 +291,8 @@ This is merchant-side (DZO Biz) work, but it lives here because Epic 4 is the fi
   "id": "epic4.task7",
   "behavior": "A customer can list their orders and see one order's current status, items, totals, prep estimate, ready time and driver first name",
   "verification": "integration tests: another customer's orders return 404; each lifecycle state shows correctly; manual: watch an order move as the restaurant acknowledges it",
-  "state": "active",
-  "evidence": null
+  "state": "done",
+  "evidence": "Merged PR #24; 325 tests pass; CI and secret scan green"
 }
 ```
 
@@ -301,7 +302,7 @@ This is merchant-side (DZO Biz) work, but it lives here because Epic 4 is the fi
 - The customer sees the real lifecycle state. Turning it into friendly text ("Your order is being prepared") is the app's job, so the API never hides a state (`AGENTS_DZO.md` §3).
 - A cancelled order shows the reason, but not the restaurant's free-text note, which was written for internal use.
 
-**Implementation in progress:** `GET /me/orders` returns the authenticated customer's orders newest-first with id-based pagination. `GET /me/orders/{order_id}` returns a customer-safe detail with the order snapshots, totals, lifecycle timestamps, prep estimate, driver first name, and cancellation reason without the internal cancellation note.
+**Implementation:** `GET /me/orders` returns the authenticated customer's orders newest-first with id-based pagination. `GET /me/orders/{order_id}` returns a customer-safe detail with the order snapshots, totals, lifecycle timestamps, prep estimate, driver first name, and cancellation reason without the internal cancellation note.
 
 **Validation:** all 325 tests pass, including customer ownership, pagination, every lifecycle status, order snapshots/totals, driver/ready-time tracking, and customer-visible status after merchant acknowledgement. Ruff, Black, mypy, and `git diff --check` pass.
 
@@ -314,12 +315,16 @@ This is merchant-side (DZO Biz) work, but it lives here because Epic 4 is the fi
   "id": "epic4.task8",
   "behavior": "A customer can cancel their own order while it is still Placed",
   "verification": "integration tests: allowed only from Placed; the restaurant inbox shows it cancelled; the payment hold is voided",
-  "state": "todo",
+  "state": "active",
   "evidence": null
 }
 ```
 
-**Depends on:** open question 6. Adds a `customer_cancelled` reason (enum migration, as in epic3.task5).
+**Decision recorded under open question 6.** Adds a `customer_cancelled` reason and voids an authorized payment before changing the order.
+
+**Implementation in progress:** `POST /me/orders/{order_id}/cancel` checks ownership and locks the order, allows cancellation only while Placed, voids the authorization with a stable idempotency key, records payment status `VOIDED` and order reason `customer_cancelled`, then returns the updated customer order. A failed void returns an error without changing the order or payment. The fake void is limited to development/CI/tests; real payment actions remain fail-closed until Epic 5. Merchant cancellation requests cannot select the customer-only reason.
+
+**Validation:** migration `d21ac4b930f7` applied locally; all 338 tests pass with `APP_ENV=ci`, including authorized void, merchant inbox visibility, non-Placed and other-customer rejection, void failure, and production fail-closed behavior. Ruff, Black, mypy, and `git diff --check` pass.
 
 ---
 
